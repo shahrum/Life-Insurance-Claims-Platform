@@ -1,0 +1,38 @@
+services:
+  claims-db:
+    image: postgres:17-alpine
+    container_name: claims-db
+    environment:
+      POSTGRES_DB: claims
+      POSTGRES_USER: claims_user
+      POSTGRES_PASSWORD: ${CLAIMS_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - claims-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U claims_user -d claims"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  policy-db:
+    image: postgres:17-alpine
+    container_name: policy-db
+    environment:
+      POSTGRES_DB: policies
+      POSTGRES_USER: policy_user
+      POSTGRES_PASSWORD: ${POLICY_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - policy-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U policy_user -d policies"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  claims-data:
+  policy-data:
