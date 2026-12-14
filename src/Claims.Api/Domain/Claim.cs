@@ -17,7 +17,7 @@ public class Claim
     public DateTime CreatedAt { get; private set; }
 
     public DateTime? SubmittedAt { get; private set; }
-
+    // Domain to handle business logics
     public Claim(
         Guid customerId,
         Guid policyId,
