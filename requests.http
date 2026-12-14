@@ -1,0 +1,16 @@
+@claimsApi = http://localhost:5001
+@policyApi = http://localhost:5002
+
+### Test Claims API
+GET {{claimsApi}}/weatherforecast
+Accept: application/json
+
+### Test Policy API
+GET {{policyApi}}/weatherforecast
+Accept: application/json
+
+### Claims OpenAPI specification
+GET {{claimsApi}}/openapi/v1.json
+
+### Policy OpenAPI specification
+GET {{policyApi}}/openapi/v1.json
