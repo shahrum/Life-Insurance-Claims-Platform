@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Api.Infrastructure;
 
+// The DbContext is responsible for managing the interaction between my application and the database.
 public class ClaimsDbContext : DbContext
 {
     public ClaimsDbContext(
@@ -10,9 +11,10 @@ public class ClaimsDbContext : DbContext
         : base(options)
     {
     }
-
+    // Query and manage Claim entities
     public DbSet<Claim> Claims => Set<Claim>();
 
+    // Configure database mappings
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
@@ -24,12 +26,14 @@ public class ClaimsDbContext : DbContext
                 .IsRequired()
                 .HasMaxLength(1000);
 
+            // Store enums as readable strings
             entity.Property(claim => claim.Type)
                 .HasConversion<string>();
 
             entity.Property(claim => claim.Status)
                 .HasConversion<string>();
 
+            // Improve relevant database lookups
             entity.HasIndex(claim => claim.CustomerId);
 
             entity.HasIndex(claim => claim.PolicyId);
