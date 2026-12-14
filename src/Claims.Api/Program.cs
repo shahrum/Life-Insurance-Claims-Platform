@@ -1,5 +1,7 @@
 using Claims.Api.Services;
 using System.Text.Json.Serialization;
+using Claims.Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,11 @@ builder.Services.AddOpenApi();
 // AddScoped:	One instance per HTTP request	EF Core DbContext, application services(This would be the one once i add my database such as Postgre)
 // AddTransient:	New instance each time resolved	Lightweight stateless services
 builder.Services.AddSingleton<IClaimService, ClaimService>();
+
+builder.Services.AddDbContext<ClaimsDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("ClaimsDb")
+    ));
 
 
 var app = builder.Build();
