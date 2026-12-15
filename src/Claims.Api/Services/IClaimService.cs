@@ -2,16 +2,28 @@ using Claims.Api.DTOs;
 
 namespace Claims.Api.Services;
 
+// In my Claims microservice, I initially implemented an in-memory repository. When introducing PostgreSQL and EF Core, 
+// I converted the service methods to asynchronous operations and propagated cancellation tokens from the controller to the database layer.
 
-// The interface defines what the service can do, without defining how it does it.
-// This allows us to change the implementation without changing the controller.
 public interface IClaimService
 {
-    ClaimResponse Create(CreateClaimRequest request);
+    // Promise<T>
+    // Asynchronous programming allows the request thread to be released while waiting for I/O operations such as database queries or external API calls. 
+    // This improves scalability and allows the application to handle more concurrent requests.
+    Task<ClaimResponse> CreateAsync(
+        CreateClaimRequest request,
+        CancellationToken cancellationToken);
 
-    ClaimResponse? GetById(Guid id);
+    Task<ClaimResponse?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken);
 
-    IEnumerable<ClaimResponse> GetAll();
+    Task<IEnumerable<ClaimResponse>> GetAllAsync(
+        // AbortSignal
+        // enables cooperative cancellation of operations, such as cancelling a database query when the client disconnects, provided cancellation is propagated to the underlying operation.
+        CancellationToken cancellationToken);
 
-    ClaimResponse? Submit(Guid id);
+    Task<ClaimResponse?> SubmitAsync(
+        Guid id,
+        CancellationToken cancellationToken);
 }

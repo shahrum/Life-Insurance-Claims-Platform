@@ -1,53 +1,77 @@
-using System.Collections.Concurrent;
 using Claims.Api.Domain;
 using Claims.Api.DTOs;
+using Claims.Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Api.Services;
 
 public class ClaimService : IClaimService
 {
-    private readonly ConcurrentDictionary<Guid, Claim> _claims = new();
+    private readonly ClaimsDbContext _dbContext;
 
-    public ClaimResponse Create(CreateClaimRequest request)
+    public ClaimService(ClaimsDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<ClaimResponse> CreateAsync(
+        CreateClaimRequest request,
+        CancellationToken cancellationToken)
     {
         var claim = new Claim(
             request.CustomerId,
             request.PolicyId,
             request.Type,
-            request.Description
-        );
+            request.Description);
 
-        _claims[claim.Id] = claim;
+        _dbContext.Claims.Add(claim);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         return MapToResponse(claim);
     }
 
-    public ClaimResponse? GetById(Guid id)
+    public async Task<ClaimResponse?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        return _claims.TryGetValue(id, out var claim)
-            ? MapToResponse(claim)
-            : null;
+        var claim = await _dbContext.Claims
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                c => c.Id == id,
+                cancellationToken);
+
+        return claim is null ? null : MapToResponse(claim);
     }
 
-    public IEnumerable<ClaimResponse> GetAll()
+    public async Task<IEnumerable<ClaimResponse>> GetAllAsync(
+        CancellationToken cancellationToken)
     {
-        // .Select is TS .map
-        return _claims.Values.Select(MapToResponse).ToList();
+        var claims = await _dbContext.Claims
+            .AsNoTracking()
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return claims.Select(MapToResponse).ToList();
     }
 
-    public ClaimResponse? Submit(Guid id)
+    public async Task<ClaimResponse?> SubmitAsync(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        if (!_claims.TryGetValue(id, out var claim))
-        {
+        var claim = await _dbContext.Claims
+            .FirstOrDefaultAsync(
+                c => c.Id == id,
+                cancellationToken);
+
+        if (claim is null)
             return null;
-        }
 
-        lock (claim)
-        {
-            claim.Submit();
+        claim.Submit();
 
-            return MapToResponse(claim);
-        }
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToResponse(claim);
     }
 
     private static ClaimResponse MapToResponse(Claim claim)
@@ -60,7 +84,6 @@ public class ClaimService : IClaimService
             claim.Status,
             claim.Description,
             claim.CreatedAt,
-            claim.SubmittedAt
-        );
+            claim.SubmittedAt);
     }
 }
