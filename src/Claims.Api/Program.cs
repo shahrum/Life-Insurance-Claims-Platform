@@ -19,7 +19,7 @@ builder.Services.AddOpenApi();
 // AddSingleton:	One instance for the application lifetime	Shared thread-safe services
 // AddScoped:	One instance per HTTP request	EF Core DbContext, application services(This would be the one once i add my database such as Postgre)
 // AddTransient:	New instance each time resolved	Lightweight stateless services
-builder.Services.AddSingleton<IClaimService, ClaimService>();
+builder.Services.AddScoped<IClaimService, ClaimService>();
 
 builder.Services.AddDbContext<ClaimsDbContext>(options =>
     options.UseNpgsql(
