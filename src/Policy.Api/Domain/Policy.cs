@@ -1,7 +1,9 @@
 namespace Policy.Api.Domain;
-
+// I used domain-driven design (DDD). I'm putting business behaviour inside the domain entity rather than scattering it across controllers.
 public class Policy
 {
+    // Private setters prevent external code from modifying entity state arbitrarily.
+    // Changes should occur through controlled domain methods that enforce business rules.
     public Guid Id { get; private set; } = Guid.NewGuid();
 
     public Guid CustomerId { get; private set; }
@@ -12,6 +14,10 @@ public class Policy
 
     public PolicyStatus Status { get; private set; }
 
+    // float 6-9 digits good for Graphics
+    // double 15-17digits good for Scientific calculation
+    // decimal 28-29 it uses base-10 representation, 
+    // avoiding many of the binary floating-point rounding issues associated with double digits good for financial calculations
     public decimal SumInsured { get; private set; }
 
     public DateTime StartDate { get; private set; }
