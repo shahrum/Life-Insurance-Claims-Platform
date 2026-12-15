@@ -17,48 +17,54 @@ public class ClaimsController : ControllerBase
     }
 
     [HttpGet]
-    public ActionResult<IEnumerable<ClaimResponse>> GetAll()
+    public async Task<ActionResult<IEnumerable<ClaimResponse>>> GetAll(
+        CancellationToken cancellationToken)
     {
-        return Ok(_claimService.GetAll());
+        var claims = await _claimService.GetAllAsync(cancellationToken);
+
+        return Ok(claims);
     }
 
     [HttpGet("{id:guid}")]
-    public ActionResult<ClaimResponse> GetById(Guid id)
+    public async Task<ActionResult<ClaimResponse>> GetById(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var claim = _claimService.GetById(id);
+        var claim = await _claimService.GetByIdAsync(
+            id, cancellationToken);
 
         if (claim is null)
-        {
             return NotFound();
-        }
 
         return Ok(claim);
     }
 
     [HttpPost]
-    public ActionResult<ClaimResponse> Create(
-        CreateClaimRequest request)
+    public async Task<ActionResult<ClaimResponse>> Create(
+        CreateClaimRequest request,
+        CancellationToken cancellationToken)
     {
-        var claim = _claimService.Create(request);
+        var claim = await _claimService.CreateAsync(
+            request, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = claim.Id },
-            claim
-        );
+            claim);
     }
 
     [HttpPost("{id:guid}/submit")]
-    public ActionResult<ClaimResponse> Submit(Guid id)
+    public async Task<ActionResult<ClaimResponse>> Submit(
+        Guid id,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var claim = _claimService.Submit(id);
+            var claim = await _claimService.SubmitAsync(
+                id, cancellationToken);
 
             if (claim is null)
-            {
                 return NotFound();
-            }
 
             return Ok(claim);
         }
