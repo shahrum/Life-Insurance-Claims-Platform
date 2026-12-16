@@ -3,4 +3,8 @@
     <Project Path="src/Claims.Api/Claims.Api.csproj" />
     <Project Path="src/Policy.Api/Policy.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Claims.Api.Tests/Claims.Api.Tests.csproj" />
+    <Project Path="tests/Policy.Api.Tests/Policy.Api.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -16,6 +16,9 @@ public class GlobalExceptionHandler : IExceptionHandler
         _logger = logger;
     }
 
+
+// ValueTask can reduce heap allocations when operations frequently complete synchronously.
+//  However, it introduces usage constraints and should not automatically replace Task everywhere.
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
