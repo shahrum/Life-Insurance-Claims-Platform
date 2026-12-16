@@ -2,6 +2,8 @@ using Claims.Api.Services;
 using System.Text.Json.Serialization;
 using Claims.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Claims.Api.Infrastructure.Exceptions;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,8 +28,15 @@ builder.Services.AddDbContext<ClaimsDbContext>(options =>
         builder.Configuration.GetConnectionString("ClaimsDb")
     ));
 
+// My global error handler
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+
+// Middleware ordering matters. 
+// Registering the exception handler early allows it to catch exceptions thrown by downstream middleware and endpoints.
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

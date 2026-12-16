@@ -1,4 +1,7 @@
+using Policy.Api.Domain.Exceptions;
+
 namespace Policy.Api.Domain;
+
 // I used domain-driven design (DDD). I'm putting business behaviour inside the domain entity rather than scattering it across controllers.
 public class Policy
 {
@@ -33,11 +36,11 @@ public class Policy
         DateTime endDate)
     {
         if (sumInsured <= 0)
-            throw new ArgumentException(
+            throw new PolicyValidationException(
                 "Sum insured must be greater than zero.");
 
         if (endDate <= startDate)
-            throw new ArgumentException(
+            throw new PolicyValidationException(
                 "End date must be after start date.");
 
         CustomerId = customerId;

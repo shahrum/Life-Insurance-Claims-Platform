@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Policy.Api.Infrastructure;
 using Policy.Api.Services;
+using Policy.Api.Infrastructure.Exceptions;
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,7 +24,13 @@ builder.Services.AddDbContext<PolicyDbContext>(options =>
 builder.Services.AddScoped<IPolicyService, PolicyService>();
 
 
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {

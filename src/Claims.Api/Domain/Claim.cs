@@ -1,5 +1,5 @@
 namespace Claims.Api.Domain;
-
+using Claims.Api.Domain.Exceptions;
 public class Claim
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -32,15 +32,15 @@ public class Claim
         CreatedAt = DateTime.UtcNow;
     }
 
-    public void Submit()
+   public void Submit()
+{
+    if (Status != ClaimStatus.Draft)
     {
-        if (Status != ClaimStatus.Draft)
-        {
-            throw new InvalidOperationException(
-                "Only draft claims can be submitted.");
-        }
-
-        Status = ClaimStatus.Submitted;
-        SubmittedAt = DateTime.UtcNow;
+        throw new ClaimStateException(
+            "Only draft claims can be submitted.");
     }
+
+    Status = ClaimStatus.Submitted;
+    SubmittedAt = DateTime.UtcNow;
+}
 }

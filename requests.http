@@ -1,16 +1,86 @@
 @claimsApi = http://localhost:5001
 @policyApi = http://localhost:5002
 
-### Test Claims API
-GET {{claimsApi}}/weatherforecast
-Accept: application/json
+### Create a new claim
+# @name createClaim
+POST {{claimsApi}}/api/claims
+Content-Type: application/json
 
-### Test Policy API
-GET {{policyApi}}/weatherforecast
-Accept: application/json
+{
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "policyId": "22222222-2222-2222-2222-222222222222",
+    "type": "IncomeProtection",
+    "description": "Unable to work due to an injury."
+}
 
-### Claims OpenAPI specification
+### Get all claims
+GET {{claimsApi}}/api/claims
+
+### Get created claim
+GET {{claimsApi}}/api/claims/{{createClaim.response.body.$.id}}
+
+### Submit claim
+POST {{claimsApi}}/api/claims/{{createClaim.response.body.$.id}}/submit
+
+### Get updated claim
+GET {{claimsApi}}/api/claims/{{createClaim.response.body.$.id}}
+
+### Submit again - should return 409
+POST {{claimsApi}}/api/claims/{{createClaim.response.body.$.id}}/submit
+
+### OpenAPI specification
 GET {{claimsApi}}/openapi/v1.json
 
-### Policy OpenAPI specification
-GET {{policyApi}}/openapi/v1.json
+
+### Create an insurance policy
+# @name createPolicy
+POST {{policyApi}}/api/policies
+Content-Type: application/json
+
+{
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "policyNumber": "POL-2026-001",
+    "coverage": "IncomeProtection",
+    "sumInsured": 500000,
+    "startDate": "2026-01-01T00:00:00Z",
+    "endDate": "2030-12-31T23:59:59Z"
+}
+
+### Get all policies
+GET {{policyApi}}/api/policies
+
+### Get policy by ID
+GET {{policyApi}}/api/policies/{{createPolicy.response.body.$.id}}
+
+### Validate eligible policy
+POST {{policyApi}}/api/policies/validate-eligibility
+Content-Type: application/json
+
+{
+    "policyId": "{{createPolicy.response.body.$.id}}",
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "coverage": "IncomeProtection",
+    "assessmentDate": "2026-12-16T00:00:00Z"
+}
+
+### Validate incorrect coverage
+POST {{policyApi}}/api/policies/validate-eligibility
+Content-Type: application/json
+
+{
+    "policyId": "{{createPolicy.response.body.$.id}}",
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "coverage": "Trauma",
+    "assessmentDate": "2026-12-16T00:00:00Z"
+}
+
+### Validate expired coverage period
+POST {{policyApi}}/api/policies/validate-eligibility
+Content-Type: application/json
+
+{
+    "policyId": "{{createPolicy.response.body.$.id}}",
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "coverage": "IncomeProtection",
+    "assessmentDate": "2031-01-01T00:00:00Z"
+}

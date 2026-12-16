@@ -58,19 +58,12 @@ public class ClaimsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var claim = await _claimService.SubmitAsync(
-                id, cancellationToken);
+        var claim = await _claimService.SubmitAsync(
+            id, cancellationToken);
 
-            if (claim is null)
-                return NotFound();
+        if (claim is null)
+            return NotFound();
 
-            return Ok(claim);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+        return Ok(claim);
     }
 }

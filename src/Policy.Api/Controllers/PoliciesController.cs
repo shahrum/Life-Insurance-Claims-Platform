@@ -44,22 +44,17 @@ public class PoliciesController : ControllerBase
         CreatePolicyRequest request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var policy = await _policyService.CreateAsync(
-                request, cancellationToken);
+        var policy = await _policyService.CreateAsync(
+            request, cancellationToken);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = policy.Id },
-                policy);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = policy.Id },
+            policy);
     }
 
+// Why I used post rather get here: The operation accepts structured assessment criteria in a request body and represents a business evaluation rather than retrieval of an existing resource. 
+// POST is a reasonable design choice, although GET with query parameters could also be appropriate for simpler criteria.
     [HttpPost("validate-eligibility")]
     public async Task<ActionResult<EligibilityResponse>> ValidateEligibility(
         ValidateEligibilityRequest request,
