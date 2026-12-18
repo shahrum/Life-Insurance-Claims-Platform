@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Policy.Api.Infrastructure;
 using Policy.Api.Services;
 using Policy.Api.Infrastructure.Exceptions;
+using Azure.Identity;
+using Azure.Messaging.ServiceBus;
 
 
 
@@ -27,6 +29,20 @@ builder.Services.AddScoped<IPolicyService, PolicyService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddProblemDetails();
+
+// Register ServiceBusClient
+builder.Services.AddSingleton<ServiceBusClient>(_ =>
+{
+    var fullyQualifiedNamespace =
+        builder.Configuration[
+            "ServiceBus:FullyQualifiedNamespace"]
+        ?? throw new InvalidOperationException(
+            "Service Bus namespace is not configured.");
+
+    return new ServiceBusClient(
+        fullyQualifiedNamespace,
+        new DefaultAzureCredential());
+});
 
 var app = builder.Build();
 

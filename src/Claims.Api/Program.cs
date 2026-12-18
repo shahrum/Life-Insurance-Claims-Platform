@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using Claims.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Claims.Api.Infrastructure.Exceptions;
+using Azure.Identity;
+using Azure.Messaging.ServiceBus;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +33,20 @@ builder.Services.AddDbContext<ClaimsDbContext>(options =>
 // My global error handler
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+// Register ServiceBusClient
+builder.Services.AddSingleton<ServiceBusClient>(_ =>
+{
+    var fullyQualifiedNamespace =
+        builder.Configuration[
+            "ServiceBus:FullyQualifiedNamespace"]
+        ?? throw new InvalidOperationException(
+            "Service Bus namespace is not configured.");
+
+    return new ServiceBusClient(
+        fullyQualifiedNamespace,
+        new DefaultAzureCredential());
+});
 
 var app = builder.Build();
 
