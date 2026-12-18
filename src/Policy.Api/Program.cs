@@ -30,7 +30,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddProblemDetails();
 
-// Register ServiceBusClient
+// Register ServiceBusClient, please note this is Singleton given Thread-safe, reusable messaging client
 builder.Services.AddSingleton<ServiceBusClient>(_ =>
 {
     var fullyQualifiedNamespace =

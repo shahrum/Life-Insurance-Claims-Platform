@@ -34,7 +34,7 @@ builder.Services.AddDbContext<ClaimsDbContext>(options =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// Register ServiceBusClient
+// Register ServiceBusClient, please note this is Singleton given Thread-safe, reusable messaging clientient
 builder.Services.AddSingleton<ServiceBusClient>(_ =>
 {
     var fullyQualifiedNamespace =
