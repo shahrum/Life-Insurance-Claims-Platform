@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Claims.Api/Claims.Api.csproj" />
+    <Project Path="src/MyClaims.Contracts/MyClaims.Contracts.csproj" />
     <Project Path="src/Policy.Api/Policy.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
