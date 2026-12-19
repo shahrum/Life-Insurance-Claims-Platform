@@ -1,5 +1,6 @@
 
 using Azure.Messaging.ServiceBus;
+using MyClaims.Contracts.Events;
 
 namespace Claims.Api.Infrastructure.Messaging;
 
@@ -22,6 +23,15 @@ public sealed class ServiceBusEventPublisher(
             ContentType = "application/json",
             Subject = typeof(T).Name
         };
+
+        if (integrationEvent is ClaimSubmitted claimSubmitted)
+        {
+            message.MessageId =
+                claimSubmitted.EventId.ToString();
+
+            message.CorrelationId =
+                claimSubmitted.ClaimId.ToString();
+        }
 
         await sender.SendMessageAsync(
             message,

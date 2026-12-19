@@ -2,16 +2,20 @@ using Claims.Api.Domain;
 using Claims.Api.DTOs;
 using Claims.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Claims.Api.Infrastructure.Messaging;
+using MyClaims.Contracts.Events;
 
 namespace Claims.Api.Services;
 
 public class ClaimService : IClaimService
 {
     private readonly ClaimsDbContext _dbContext;
+    private readonly IEventPublisher _eventPublisher;
 
-    public ClaimService(ClaimsDbContext dbContext)
+    public ClaimService(ClaimsDbContext dbContext, IEventPublisher eventPublisher)
     {
         _dbContext = dbContext;
+        _eventPublisher = eventPublisher;
     }
 
     public async Task<ClaimResponse> CreateAsync(
@@ -56,24 +60,45 @@ public class ClaimService : IClaimService
     }
 
     public async Task<ClaimResponse?> SubmitAsync(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var claim = await _dbContext.Claims
-            .FirstOrDefaultAsync(
-                c => c.Id == id,
-                cancellationToken);
+    Guid id,
+    CancellationToken cancellationToken)
+{
+    var claim = await _dbContext.Claims
+        .FirstOrDefaultAsync(
+            c => c.Id == id,
+            cancellationToken);
 
-        if (claim is null)
-            return null;
+    if (claim is null)
+        return null;
 
-        claim.Submit();
+    claim.Submit();
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+    await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(claim);
-    }
+    // Create integration event
+    var claimSubmitted = new ClaimSubmitted(
+        EventId: Guid.NewGuid(),
+        ClaimId: claim.Id,
+        CustomerId: claim.CustomerId,
+        PolicyId: claim.PolicyId,
+        ClaimType: claim.Type.ToString(),
+        SubmittedAt: claim.SubmittedAt
+            ?? throw new InvalidOperationException(
+                "Submitted claim must have a submission timestamp."),
+        // Distributed applications may operate across multiple regions and time zones.
+        // Using UTC ensures consistent timestamps across services, databases, logs and messages.
+        OccurredAt: DateTime.UtcNow
+    );
 
+    // Publish integration event to Azure Service Bus
+    await _eventPublisher.PublishAsync(
+        "claim-submitted",
+        claimSubmitted,
+        cancellationToken
+    );
+
+    return MapToResponse(claim);
+}
     private static ClaimResponse MapToResponse(Claim claim)
     {
         return new ClaimResponse(
