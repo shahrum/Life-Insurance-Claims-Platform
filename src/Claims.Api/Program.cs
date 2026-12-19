@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Claims.Api.Infrastructure.Exceptions;
 using Azure.Identity;
 using Azure.Messaging.ServiceBus;
+using Claims.Api.Infrastructure.Messaging;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,13 @@ builder.Services.AddSingleton<ServiceBusClient>(_ =>
         fullyQualifiedNamespace,
         new DefaultAzureCredential());
 });
+
+// Register the publisher with dependency injection, 
+// It is thread-safe and designed for reuse. Creating clients repeatedly introduces unnecessary connection and resource overhead.
+builder.Services.AddSingleton<
+    IEventPublisher,
+    ServiceBusEventPublisher
+>();
 
 var app = builder.Build();
 

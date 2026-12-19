@@ -2,8 +2,9 @@ namespace MyClaims.Contracts.Events;
 
 // sealed: Prevents inheritance
 public sealed record PolicyEligibilityValidated(
+    // identifies an individual event
     Guid EventId,
-    // Associates related events
+    // Associates related events within a workflow
     Guid CorrelationId,
     Guid ClaimId,
     Guid PolicyId,
