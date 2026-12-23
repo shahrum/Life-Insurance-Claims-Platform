@@ -135,6 +135,49 @@ public class ClaimSubmittedConsumer : BackgroundService
             eligibility.IsEligible,
             eligibility.Reason
         );
+
+        // Why publish an event instead of calling Claims.Api through REST?
+        // Asynchronous messaging provides:
+        // - Loose coupling between microservices.
+        // - Independent service availability.
+        // - Independent scaling.
+        // - Durable message delivery.
+        // - Eventual consistency.
+        // Policy.Api can publish the eligibility result even when Claims.Api is temporarily unavailable.
+
+        // No. REST is appropriate when an immediate response is required. Messaging is appropriate when workflows can operate asynchronously.
+
+        // Technical debt
+        // For now, I am creating the sender inside the message handler for simplicity.
+        // Before finalising the project, I should consider reusing senders, extracting publishing into a dedicated abstraction and implementing idempotency.
+        var eligibilityValidated = new PolicyEligibilityValidated(
+            EventId: Guid.NewGuid(),
+            CorrelationId: claimSubmitted.ClaimId,
+            ClaimId: claimSubmitted.ClaimId,
+            PolicyId: claimSubmitted.PolicyId,
+            IsEligible: eligibility.IsEligible,
+            Reason: eligibility.Reason,
+            OccurredAt: DateTime.UtcNow
+        );
+
+        var message = new ServiceBusMessage(BinaryData.FromObjectAsJson(eligibilityValidated))
+        {
+            ContentType = "application/json",
+            Subject = nameof(PolicyEligibilityValidated),
+            MessageId = eligibilityValidated.EventId.ToString(),
+            CorrelationId = eligibilityValidated.CorrelationId.ToString(),
+        };
+
+        await using var sender = _serviceBusClient.CreateSender("policy-eligibility-validated");
+
+        await sender.SendMessageAsync(message, args.CancellationToken);
+
+        _logger.LogInformation(
+            "Published PolicyEligibilityValidated event. EventId: {EventId}, ClaimId: {ClaimId}, IsEligible: {IsEligible}",
+            eligibilityValidated.EventId,
+            eligibilityValidated.ClaimId,
+            eligibilityValidated.IsEligible
+        );
     }
 
     private Task ProcessErrorAsync(ProcessErrorEventArgs args)
