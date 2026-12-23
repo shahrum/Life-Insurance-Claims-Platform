@@ -1,8 +1,10 @@
 using Azure.Messaging.ServiceBus;
+using MyClaims.Contracts.Events;
+using Policy.Api.Domain;
+using Policy.Api.DTOs;
+using Policy.Api.Services;
 
 namespace Policy.Api.Infrastructure.Messaging;
-
-using MyClaims.Contracts.Events;
 
 // A BackgroundService is an implementation of IHostedService designed for
 // long-running asynchronous tasks that operate independently of incoming HTTP requests.
@@ -12,14 +14,17 @@ public class ClaimSubmittedConsumer : BackgroundService
     private readonly ServiceBusClient _serviceBusClient;
     private readonly ServiceBusProcessor _processor;
     private readonly ILogger<ClaimSubmittedConsumer> _logger;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     public ClaimSubmittedConsumer(
         ServiceBusClient serviceBusClient,
-        ILogger<ClaimSubmittedConsumer> logger
+        ILogger<ClaimSubmittedConsumer> logger,
+        IServiceScopeFactory scopeFactory
     )
     {
         _serviceBusClient = serviceBusClient;
         _logger = logger;
+        _scopeFactory = scopeFactory;
 
         // ServiceBusClient: Reusable, thread-safe client used to create senders, receivers and processors.
         // ServiceBusProcessor: Higher-level component that continuously receives messages, invokes message handlers and manages concurrent processing.
@@ -61,7 +66,7 @@ public class ClaimSubmittedConsumer : BackgroundService
         }
     }
 
-    private Task ProcessMessageAsync(ProcessMessageEventArgs args)
+    private async Task ProcessMessageAsync(ProcessMessageEventArgs args)
     {
         var claimSubmitted = args.Message.Body.ToObjectFromJson<ClaimSubmitted>()
             ?? throw new InvalidOperationException("ClaimSubmitted message body is empty.");
@@ -77,7 +82,59 @@ public class ClaimSubmittedConsumer : BackgroundService
             claimSubmitted.PolicyId
         );
 
-        return Task.CompletedTask;
+        // using var: Disposes the scope when the method exits
+        // Create scopre:  Creates a new scope for the current message
+
+        // What is a captive dependency?
+        // A captive dependency occurs when a longer-lived service holds a shorter-lived dependency beyond its intended lifetime.
+        // For example, injecting a scoped DbContext into a singleton could cause:
+        // - Incorrect database context lifetime.
+        // - Stale tracked entities.
+        // - Thread-safety issues.
+        // - Unnecessary memory retention.
+        // Creating a scope per message avoids this problem
+        using var scope = _scopeFactory.CreateScope();
+
+        var policyService = scope.ServiceProvider.GetRequiredService<IPolicyService>();
+
+        if (
+            !Enum.TryParse<CoverageType>(
+                claimSubmitted.ClaimType,
+                ignoreCase: true,
+                out var coverage
+            ) || !Enum.IsDefined(coverage)
+        )
+        {
+            throw new InvalidOperationException(
+                $"Unsupported claim type: {claimSubmitted.ClaimType}"
+            );
+        }
+
+        var request = new ValidateEligibilityRequest(
+            PolicyId: claimSubmitted.PolicyId,
+            CustomerId: claimSubmitted.CustomerId,
+            Coverage: coverage,
+            // I've chosen the claim submission timestamp as the assessment date for this demonstration. In a real insurance platform,
+            //  eligibility may instead depend on the insured event or injury date, according to business requirements.
+            AssessmentDate: claimSubmitted.SubmittedAt
+        );
+
+        // I reuse PolicyService rather than query the database directly inside the consumer?
+        // Because i want to separate messaging infrastructure from business logic.
+        // Both our REST controller and background consumer can invoke the same application service, ensuring consistent eligibility rules regardless of how the request arrives.
+        // This demonstrates separation of concerns, reusability, dependency inversion and transport-independent business logic.
+
+        var eligibility = await policyService.ValidateEligibilityAsync(
+            request,
+            args.CancellationToken
+        );
+
+        _logger.LogInformation(
+            "Policy eligibility evaluated. ClaimId: {ClaimId}, IsEligible: {IsEligible}, Reason: {Reason}",
+            claimSubmitted.ClaimId,
+            eligibility.IsEligible,
+            eligibility.Reason
+        );
     }
 
     private Task ProcessErrorAsync(ProcessErrorEventArgs args)
