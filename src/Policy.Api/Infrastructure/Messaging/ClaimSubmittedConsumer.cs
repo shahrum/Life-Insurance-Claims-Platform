@@ -37,9 +37,28 @@ public class ClaimSubmittedConsumer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("ClaimSubmittedConsumer started");
-        // Keeps my temporary worker alive until cancellation
-        await Task.Delay(Timeout.Infinite, stoppingToken);
+        _processor.ProcessMessageAsync += ProcessMessageAsync; // Registers the message handler
+        _processor.ProcessErrorAsync += ProcessErrorAsync; // Registers the error handler
+
+        try
+        {
+            await _processor.StartProcessingAsync(stoppingToken);
+
+            _logger.LogInformation("ClaimSubmittedConsumer started");
+
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal application shutdown.
+        }
+        finally
+        {
+            await _processor.StopProcessingAsync();
+            await _processor.DisposeAsync();
+
+            _logger.LogInformation("ClaimSubmittedConsumer stopped");
+        }
     }
 
     private Task ProcessMessageAsync(ProcessMessageEventArgs args)
