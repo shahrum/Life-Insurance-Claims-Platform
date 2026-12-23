@@ -13,9 +13,10 @@ public class ClaimSubmittedConsumer : BackgroundService
     private readonly ServiceBusProcessor _processor;
     private readonly ILogger<ClaimSubmittedConsumer> _logger;
 
-  public ClaimSubmittedConsumer(
-    ServiceBusClient serviceBusClient,
-    ILogger<ClaimSubmittedConsumer> logger)
+    public ClaimSubmittedConsumer(
+        ServiceBusClient serviceBusClient,
+        ILogger<ClaimSubmittedConsumer> logger
+    )
     {
         _serviceBusClient = serviceBusClient;
         _logger = logger;
@@ -29,50 +30,46 @@ public class ClaimSubmittedConsumer : BackgroundService
             {
                 AutoCompleteMessages = false,
                 MaxConcurrentCalls = 1,
-                ReceiveMode = ServiceBusReceiveMode.PeekLock
-            });
+                ReceiveMode = ServiceBusReceiveMode.PeekLock,
+            }
+        );
     }
-    protected override async Task ExecuteAsync(
-        CancellationToken stoppingToken)
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation(
-            "ClaimSubmittedConsumer started");
+        _logger.LogInformation("ClaimSubmittedConsumer started");
         // Keeps my temporary worker alive until cancellation
-        await Task.Delay(
-            Timeout.Infinite,
-            stoppingToken);
+        await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-    private Task ProcessMessageAsync(
-    ProcessMessageEventArgs args)
-{
-    var claimSubmitted =
-        args.Message.Body.ToObjectFromJson<ClaimSubmitted>()
-        ?? throw new InvalidOperationException(
-            "ClaimSubmitted message body is empty.");
+    private Task ProcessMessageAsync(ProcessMessageEventArgs args)
+    {
+        var claimSubmitted = args.Message.Body.ToObjectFromJson<ClaimSubmitted>()
+            ?? throw new InvalidOperationException("ClaimSubmitted message body is empty.");
 
-            // Structured logging preserves ClaimId as a searchable property, allowing us to query and correlate logs
-            //  in systems such as Azure Application Insights. This becomes particularly valuable
-            //  in distributed microservice architectures
+        // Structured logging preserves ClaimId as a searchable property, allowing us to query and correlate logs
+        //  in systems such as Azure Application Insights. This becomes particularly valuable
+        //  in distributed microservice architectures
 
-    _logger.LogInformation(
-        "Received ClaimSubmitted event. EventId: {EventId}, ClaimId: {ClaimId}, PolicyId: {PolicyId}",
-        claimSubmitted.EventId,
-        claimSubmitted.ClaimId,
-        claimSubmitted.PolicyId);
+        _logger.LogInformation(
+            "Received ClaimSubmitted event. EventId: {EventId}, ClaimId: {ClaimId}, PolicyId: {PolicyId}",
+            claimSubmitted.EventId,
+            claimSubmitted.ClaimId,
+            claimSubmitted.PolicyId
+        );
 
-    return Task.CompletedTask;
-}
+        return Task.CompletedTask;
+    }
 
-private Task ProcessErrorAsync(
-    ProcessErrorEventArgs args)
-{
-    _logger.LogError(
-        args.Exception,
-        "Service Bus processing error. Source: {ErrorSource}, Entity: {EntityPath}",
-        args.ErrorSource,
-        args.EntityPath);
+    private Task ProcessErrorAsync(ProcessErrorEventArgs args)
+    {
+        _logger.LogError(
+            args.Exception,
+            "Service Bus processing error. Source: {ErrorSource}, Entity: {EntityPath}",
+            args.ErrorSource,
+            args.EntityPath
+        );
 
-    return Task.CompletedTask;
-}
+        return Task.CompletedTask;
+    }
 }
