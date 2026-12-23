@@ -2,6 +2,8 @@ using Azure.Messaging.ServiceBus;
 
 namespace Policy.Api.Infrastructure.Messaging;
 
+using MyClaims.Contracts.Events;
+
 // A BackgroundService is an implementation of IHostedService designed for
 // long-running asynchronous tasks that operate independently of incoming HTTP requests.
 // Common use cases include message consumers, scheduled jobs, queue processing and background data synchronisation.
@@ -40,4 +42,37 @@ public class ClaimSubmittedConsumer : BackgroundService
             Timeout.Infinite,
             stoppingToken);
     }
+
+    private Task ProcessMessageAsync(
+    ProcessMessageEventArgs args)
+{
+    var claimSubmitted =
+        args.Message.Body.ToObjectFromJson<ClaimSubmitted>()
+        ?? throw new InvalidOperationException(
+            "ClaimSubmitted message body is empty.");
+
+            // Structured logging preserves ClaimId as a searchable property, allowing us to query and correlate logs
+            //  in systems such as Azure Application Insights. This becomes particularly valuable
+            //  in distributed microservice architectures
+
+    _logger.LogInformation(
+        "Received ClaimSubmitted event. EventId: {EventId}, ClaimId: {ClaimId}, PolicyId: {PolicyId}",
+        claimSubmitted.EventId,
+        claimSubmitted.ClaimId,
+        claimSubmitted.PolicyId);
+
+    return Task.CompletedTask;
+}
+
+private Task ProcessErrorAsync(
+    ProcessErrorEventArgs args)
+{
+    _logger.LogError(
+        args.Exception,
+        "Service Bus processing error. Source: {ErrorSource}, Entity: {EntityPath}",
+        args.ErrorSource,
+        args.EntityPath);
+
+    return Task.CompletedTask;
+}
 }
