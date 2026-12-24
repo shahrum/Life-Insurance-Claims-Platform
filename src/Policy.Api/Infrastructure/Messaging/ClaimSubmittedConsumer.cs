@@ -178,6 +178,15 @@ public class ClaimSubmittedConsumer : BackgroundService
             eligibilityValidated.ClaimId,
             eligibilityValidated.IsEligible
         );
+
+        // Acknowledge the incoming message only after successful
+        // eligibility validation and response event publication.
+        await args.CompleteMessageAsync(args.Message, args.CancellationToken);
+
+        _logger.LogInformation(
+            "ClaimSubmitted message completed. MessageId: {MessageId}",
+            args.Message.MessageId
+        );
     }
 
     private Task ProcessErrorAsync(ProcessErrorEventArgs args)
