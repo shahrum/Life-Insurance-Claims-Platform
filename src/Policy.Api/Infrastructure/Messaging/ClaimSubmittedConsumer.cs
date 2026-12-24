@@ -179,8 +179,20 @@ public class ClaimSubmittedConsumer : BackgroundService
             eligibilityValidated.IsEligible
         );
 
-        // Acknowledge the incoming message only after successful
-        // eligibility validation and response event publication.
+        // I acknowledge the incoming message only after successfully
+        // publishing the eligibility result to avoid losing the workflow
+        // if the application crashes before publishing.
+        //
+        // However, if publishing succeeds but acknowledgement fails,
+        // Service Bus may redeliver the original message, resulting
+        // in duplicate eligibility events.
+        //
+        // Given the at-least-once delivery semantics of Service Bus,
+        // I need to introduce idempotent processing to ensure repeated
+        // message deliveries do not cause unintended business effects.
+        //
+        // TODO: Implement idempotent message processing.
+
         await args.CompleteMessageAsync(args.Message, args.CancellationToken);
 
         _logger.LogInformation(
