@@ -1,5 +1,7 @@
 namespace Claims.Api.Domain;
+
 using Claims.Api.Domain.Exceptions;
+
 public class Claim
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -17,12 +19,14 @@ public class Claim
     public DateTime CreatedAt { get; private set; }
 
     public DateTime? SubmittedAt { get; private set; }
+    public bool? IsPolicyEligible { get; private set; }
+
+    public string? PolicyEligibilityReason { get; private set; }
+
+    public DateTime? PolicyValidatedAt { get; private set; }
+
     // Domain to handle business logics
-    public Claim(
-        Guid customerId,
-        Guid policyId,
-        ClaimType type,
-        string description)
+    public Claim(Guid customerId, Guid policyId, ClaimType type, string description)
     {
         CustomerId = customerId;
         PolicyId = policyId;
@@ -32,15 +36,40 @@ public class Claim
         CreatedAt = DateTime.UtcNow;
     }
 
-   public void Submit()
-{
-    if (Status != ClaimStatus.Draft)
+    public void Submit()
     {
-        throw new ClaimStateException(
-            "Only draft claims can be submitted.");
+        if (Status != ClaimStatus.Draft)
+        {
+            throw new ClaimStateException("Only draft claims can be submitted.");
+        }
+
+        Status = ClaimStatus.Submitted;
+        SubmittedAt = DateTime.UtcNow;
     }
 
-    Status = ClaimStatus.Submitted;
-    SubmittedAt = DateTime.UtcNow;
-}
+    // I keep claim state transitions within the domain entity
+    // rather than allowing external consumers to modify the
+    // status directly.
+    //
+    // This ensures that business invariants are enforced
+    // consistently regardless of whether the operation is
+    // triggered by an HTTP request or an integration event.
+    //
+    // Policy eligibility is a prerequisite for claim assessment,
+    // not an approval of the claim itself.
+    public void ApplyPolicyEligibility(bool isEligible, string reason, DateTime validatedAt)
+    {
+        if (Status != ClaimStatus.Submitted)
+        {
+            throw new ClaimStateException(
+                "Policy eligibility can only be applied to submitted claims."
+            );
+        }
+
+        IsPolicyEligible = isEligible;
+        PolicyEligibilityReason = reason;
+        PolicyValidatedAt = validatedAt;
+
+        Status = isEligible ? ClaimStatus.UnderAssessment : ClaimStatus.Declined;
+    }
 }

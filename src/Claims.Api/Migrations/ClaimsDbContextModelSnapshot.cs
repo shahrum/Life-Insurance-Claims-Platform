@@ -39,8 +39,18 @@ namespace Claims.Api.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<bool?>("IsPolicyEligible")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PolicyEligibilityReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PolicyValidatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()

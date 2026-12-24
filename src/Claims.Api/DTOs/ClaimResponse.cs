@@ -2,9 +2,13 @@ using Claims.Api.Domain;
 
 namespace Claims.Api.DTOs;
 
+// I expose a dedicated response DTO rather than returning
+// the domain entity directly. This decouples the public API
+// contract from the internal domain and persistence models.
+//
+// Eligibility fields remain nullable to support the
+// eventual consistency of our asynchronous workflow.
 
-// A record is a type designed primarily for representing data, with value-based equality.
-// It is similar in purpose to a TypeScript data type:
 public record ClaimResponse(
     Guid Id,
     Guid CustomerId,
@@ -13,5 +17,8 @@ public record ClaimResponse(
     ClaimStatus Status,
     string Description,
     DateTime CreatedAt,
-    DateTime? SubmittedAt
+    DateTime? SubmittedAt,
+    bool? IsPolicyEligible,
+    string? PolicyEligibilityReason,
+    DateTime? PolicyValidatedAt
 );
