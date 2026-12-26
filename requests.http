@@ -111,3 +111,6 @@ Content-Type: application/json
     "type": "IncomeProtection",
     "description": "End-to-end test: Unable to work due to an injury."
 }
+
+### E2E - Submit the claim
+POST {{claimsApi}}/api/claims/{{e2eCreateClaim.response.body.$.id}}/submit
