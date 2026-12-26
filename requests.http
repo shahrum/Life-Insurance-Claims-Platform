@@ -114,3 +114,6 @@ Content-Type: application/json
 
 ### E2E - Submit the claim
 POST {{claimsApi}}/api/claims/{{e2eCreateClaim.response.body.$.id}}/submit
+
+### E2E - Verify claim eligibility result
+GET {{claimsApi}}/api/claims/{{e2eCreateClaim.response.body.$.id}}
