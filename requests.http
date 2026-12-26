@@ -84,3 +84,30 @@ Content-Type: application/json
     "coverage": "IncomeProtection",
     "assessmentDate": "2031-01-01T00:00:00Z"
 }
+
+
+### E2E - Create an eligible insurance policy
+# @name e2eCreatePolicy
+POST {{policyApi}}/api/policies
+Content-Type: application/json
+
+{
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "policyNumber": "POL-E2E-{{$guid}}",
+    "coverage": "IncomeProtection",
+    "sumInsured": 500000,
+    "startDate": "2026-01-01T00:00:00Z",
+    "endDate": "2030-12-31T23:59:59Z"
+}
+
+### E2E - Create a claim against the new policy
+# @name e2eCreateClaim
+POST {{claimsApi}}/api/claims
+Content-Type: application/json
+
+{
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "policyId": "{{e2eCreatePolicy.response.body.$.id}}",
+    "type": "IncomeProtection",
+    "description": "End-to-end test: Unable to work due to an injury."
+}
