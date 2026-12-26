@@ -128,8 +128,25 @@ public class PolicyEligibilityValidatedConsumer : BackgroundService
             claim.Status
         );
 
-        // TODO: Implement manual message settlement.
-        // TODO: Introduce idempotent message processing.
+        // I acknowledge the message only after successfully
+        // persisting the eligibility result in PostgreSQL.
+        //
+        // Acknowledging before persistence could cause permanent
+        // message loss if the application crashes before saving.
+        //
+        // However, if persistence succeeds but acknowledgement
+        // fails, Service Bus may redeliver the message.
+        //
+        // TODO: Introduce idempotent message processing to
+        // prevent duplicate deliveries from causing unintended
+        // business effects.
+
+        await args.CompleteMessageAsync(args.Message, args.CancellationToken);
+
+        _logger.LogInformation(
+            "PolicyEligibilityValidated message completed. MessageId: {MessageId}",
+            args.Message.MessageId
+        );
     }
 
     private Task ProcessErrorAsync(ProcessErrorEventArgs args)

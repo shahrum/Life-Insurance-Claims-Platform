@@ -1,24 +1,25 @@
-using Claims.Api.Services;
 using System.Text.Json.Serialization;
-using Claims.Api.Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Claims.Api.Infrastructure.Exceptions;
 using Azure.Identity;
 using Azure.Messaging.ServiceBus;
+using Claims.Api.Infrastructure;
+using Claims.Api.Infrastructure.Exceptions;
 using Claims.Api.Infrastructure.Messaging;
-
+using Claims.Api.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers().AddJsonOptions(options => 
-    options.JsonSerializerOptions.Converters.Add(
-        new JsonStringEnumConverter()
-    )
-);
+builder
+    .Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())
+    );
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
 //One instance for the application lifetime, Shared thread-safe services
 
 // AddSingleton:	One instance for the application lifetime	Shared thread-safe services
@@ -27,9 +28,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddScoped<IClaimService, ClaimService>();
 
 builder.Services.AddDbContext<ClaimsDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("ClaimsDb")
-    ));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("ClaimsDb"))
+);
 
 // My global error handler
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -38,27 +38,27 @@ builder.Services.AddProblemDetails();
 // Register ServiceBusClient, please note this is Singleton given Thread-safe, reusable messaging clientient
 builder.Services.AddSingleton<ServiceBusClient>(_ =>
 {
-    var fullyQualifiedNamespace =
-        builder.Configuration[
-            "ServiceBus:FullyQualifiedNamespace"]
-        ?? throw new InvalidOperationException(
-            "Service Bus namespace is not configured.");
+    var fullyQualifiedNamespace = builder.Configuration["ServiceBus:FullyQualifiedNamespace"]
+        ?? throw new InvalidOperationException("Service Bus namespace is not configured.");
 
-    return new ServiceBusClient(
-        fullyQualifiedNamespace,
-        new DefaultAzureCredential());
+    return new ServiceBusClient(fullyQualifiedNamespace, new DefaultAzureCredential());
 });
 
-// Register the publisher with dependency injection, 
+// Register the publisher with dependency injection,
 // It is thread-safe and designed for reuse. Creating clients repeatedly introduces unnecessary connection and resource overhead.
-builder.Services.AddSingleton<
-    IEventPublisher,
-    ServiceBusEventPublisher
->();
+builder.Services.AddSingleton<IEventPublisher, ServiceBusEventPublisher>();
+
+// I register the consumer as a hosted service so its
+// lifecycle is managed by the ASP.NET Core host.
+//
+// This allows Claims.Api to process integration events
+// independently of incoming HTTP requests.
+
+builder.Services.AddHostedService<PolicyEligibilityValidatedConsumer>();
 
 var app = builder.Build();
 
-// Middleware ordering matters. 
+// Middleware ordering matters.
 // Registering the exception handler early allows it to catch exceptions thrown by downstream middleware and endpoints.
 app.UseExceptionHandler();
 
