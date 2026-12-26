@@ -117,3 +117,21 @@ POST {{claimsApi}}/api/claims/{{e2eCreateClaim.response.body.$.id}}/submit
 
 ### E2E - Verify claim eligibility result
 GET {{claimsApi}}/api/claims/{{e2eCreateClaim.response.body.$.id}}
+
+### E2E - Create an ineligible claim
+# @name e2eCreateIneligibleClaim
+POST {{claimsApi}}/api/claims
+Content-Type: application/json
+
+{
+    "customerId": "11111111-1111-1111-1111-111111111111",
+    "policyId": "{{e2eCreatePolicy.response.body.$.id}}",
+    "type": "Trauma",
+    "description": "End-to-end test: Policy coverage mismatch."
+}
+
+### E2E - Submit the ineligible claim
+POST {{claimsApi}}/api/claims/{{e2eCreateIneligibleClaim.response.body.$.id}}/submit
+
+### E2E - Verify the ineligible claim result
+GET {{claimsApi}}/api/claims/{{e2eCreateIneligibleClaim.response.body.$.id}}
