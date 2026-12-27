@@ -114,32 +114,57 @@ public class PolicyEligibilityValidatedConsumer : BackgroundService
         // As the workflow grows, I should extract orchestration
         // into a dedicated application service.
 
-        claim.ApplyPolicyEligibility(
+        var wasUpdated = claim.ApplyPolicyEligibility(
             eligibilityValidated.IsEligible,
             eligibilityValidated.Reason,
             eligibilityValidated.OccurredAt
         );
 
-        await dbContext.SaveChangesAsync(args.CancellationToken);
+        // I delegate duplicate detection to the domain entity
+        // because idempotency is based on the persisted business
+        // state rather than exclusively on the message identifier.
+        //
+        // If the eligibility result has already been applied,
+        // I avoid an unnecessary database write and allow the
+        // message to be acknowledged successfully.
 
-        _logger.LogInformation(
-            "Claim eligibility persisted. ClaimId: {ClaimId}, Status: {Status}",
-            claim.Id,
-            claim.Status
-        );
+        if (wasUpdated)
+        {
+            await dbContext.SaveChangesAsync(args.CancellationToken);
+
+            _logger.LogInformation(
+                "Claim eligibility persisted. ClaimId: {ClaimId}, Status: {Status}",
+                claim.Id,
+                claim.Status
+            );
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Duplicate eligibility result ignored. EventId: {EventId}, ClaimId: {ClaimId}",
+                eligibilityValidated.EventId,
+                claim.Id
+            );
+        }
 
         // I acknowledge the message only after successfully
-        // persisting the eligibility result in PostgreSQL.
+        // persisting the eligibility result or confirming that
+        // the same business result has already been applied.
         //
-        // Acknowledging before persistence could cause permanent
-        // message loss if the application crashes before saving.
+        // This protects against sequential duplicate deliveries
+        // when database persistence succeeds but message
+        // acknowledgement fails.
         //
-        // However, if persistence succeeds but acknowledgement
-        // fails, Service Bus may redeliver the message.
+        // My current implementation provides domain-level
+        // idempotency, not exactly-once processing.
         //
-        // TODO: Introduce idempotent message processing to
-        // prevent duplicate deliveries from causing unintended
-        // business effects.
+        // During my initial research, I identified optimistic
+        // concurrency control, transactional inbox and outbox
+        // patterns, and stable event identifiers as potential
+        // production improvements.
+        //
+        // I would investigate these patterns further based on
+        // actual business requirements and failure scenarios.
 
         await args.CompleteMessageAsync(args.Message, args.CancellationToken);
 
