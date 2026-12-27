@@ -180,18 +180,29 @@ public class ClaimSubmittedConsumer : BackgroundService
         );
 
         // I acknowledge the incoming message only after successfully
-        // publishing the eligibility result to avoid losing the workflow
-        // if the application crashes before publishing.
+        // publishing the eligibility result.
         //
-        // However, if publishing succeeds but acknowledgement fails,
-        // Service Bus may redeliver the original message, resulting
-        // in duplicate eligibility events.
+        // If publishing succeeds but acknowledgement fails,
+        // Service Bus may redeliver the original message.
         //
-        // Given the at-least-once delivery semantics of Service Bus,
-        // I need to introduce idempotent processing to ensure repeated
-        // message deliveries do not cause unintended business effects.
+        // Claims.Api now provides domain-level idempotency for
+        // sequential duplicate eligibility results, even when
+        // those events have different EventIds.
         //
-        // TODO: Implement idempotent message processing.
+        // However, Policy.Api can still repeat the assessment
+        // and publish additional events. Changes to policy data
+        // between deliveries could also produce conflicting results.
+        //
+        // During my initial research, I identified stable event
+        // identifiers, transactional inbox and outbox patterns,
+        // and broker duplicate detection as potential improvements.
+        //
+        // I would investigate these approaches further based on
+        // the actual failure scenarios, consistency requirements
+        // and business requirements of a production system.
+        //
+        // TODO: Implement producer-side reliability and
+        // durable duplicate processing protection.
 
         await args.CompleteMessageAsync(args.Message, args.CancellationToken);
 
