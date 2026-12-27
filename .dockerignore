@@ -1,0 +1,38 @@
+
+# I exclude local build artifacts to ensure that
+# the application is compiled inside Docker using
+# a clean and consistent build environment.
+
+**/bin/
+**/obj/
+**/TestResults/
+**/artifacts/
+
+# Version control and IDE configuration
+
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+
+# I exclude local environment files and sensitive
+# configuration to reduce the risk of accidentally
+# including credentials in the Docker build context.
+
+**/.env
+**/.env.*
+**/secrets.json
+**/*.pfx
+**/*.pem
+**/*.key
+**/appsettings.Development.json
+
+# Local development and testing files
+
+**/*.user
+**/*.suo
+**/*.log
+**/node_modules/
+tests/
+requests.http
