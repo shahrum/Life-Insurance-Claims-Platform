@@ -100,9 +100,10 @@ public class ClaimTests
         var reason = "Policy eligibility evaluated.";
 
         // Act
-        claim.ApplyPolicyEligibility(isEligible, reason, validatedAt);
+        var wasUpdated = claim.ApplyPolicyEligibility(isEligible, reason, validatedAt);
 
         // Assert
+        Assert.True(wasUpdated);
         Assert.Equal(expectedStatus, claim.Status);
         Assert.Equal(isEligible, claim.IsPolicyEligible);
         Assert.Equal(reason, claim.PolicyEligibilityReason);
@@ -128,18 +129,14 @@ public class ClaimTests
         Assert.Null(claim.IsPolicyEligible);
     }
 
-    // I protect the domain from accidental repeated state
-    // transitions.
+    // I distinguish duplicate eligibility results from
+    // conflicting business decisions.
     //
-    // This guard alone does not provide idempotent message
-    // processing. The consumer must recognise duplicate
-    // deliveries and acknowledge them appropriately.
-    //
-    // TODO: Introduce explicit idempotency handling at the
-    // application and messaging layers.
+    // Identical results are safe to ignore, but conflicting
+    // results must not silently overwrite an existing decision.
 
     [Fact]
-    public void ApplyPolicyEligibility_AlreadyValidatedClaim_ShouldThrow()
+    public void ApplyPolicyEligibility_ConflictingResult_ShouldThrow()
     {
         // Arrange
         var claim = CreateClaim();
@@ -154,5 +151,73 @@ public class ClaimTests
 
         Assert.Equal(ClaimStatus.UnderAssessment, claim.Status);
         Assert.True(claim.IsPolicyEligible);
+    }
+
+    // I verify that repeated eligibility operations do not
+    // modify the original business decision or its timestamp.
+    //
+    // This protects against sequential duplicate deliveries
+    // under Service Bus at-least-once delivery semantics.
+
+    [Theory]
+    [InlineData(true, ClaimStatus.UnderAssessment)]
+    [InlineData(false, ClaimStatus.Declined)]
+    public void ApplyPolicyEligibility_DuplicateResult_ShouldNotUpdateClaim(
+        bool isEligible,
+        ClaimStatus expectedStatus
+    )
+    {
+        // Arrange
+        var claim = CreateClaim();
+        claim.Submit();
+
+        var originalValidatedAt = DateTime.UtcNow;
+        var duplicateValidatedAt = originalValidatedAt.AddMinutes(5);
+        var reason = "Policy eligibility evaluated.";
+
+        var firstResult = claim.ApplyPolicyEligibility(isEligible, reason, originalValidatedAt);
+
+        // Act
+        var duplicateResult = claim.ApplyPolicyEligibility(
+            isEligible,
+            reason,
+            duplicateValidatedAt
+        );
+
+        // Assert
+        Assert.True(firstResult);
+        Assert.False(duplicateResult);
+
+        Assert.Equal(expectedStatus, claim.Status);
+        Assert.Equal(isEligible, claim.IsPolicyEligible);
+        Assert.Equal(reason, claim.PolicyEligibilityReason);
+        Assert.Equal(originalValidatedAt, claim.PolicyValidatedAt);
+    }
+
+    [Fact]
+    public void ApplyPolicyEligibility_ConflictingReason_ShouldThrow()
+    {
+        // Arrange
+        var claim = CreateClaim();
+        claim.Submit();
+
+        var validatedAt = DateTime.UtcNow;
+        var originalReason = "Policy eligibility confirmed.";
+
+        claim.ApplyPolicyEligibility(true, originalReason, validatedAt);
+
+        // Act & Assert
+        Assert.Throws<ClaimStateException>(() =>
+            claim.ApplyPolicyEligibility(
+                true,
+                "Different eligibility reason.",
+                validatedAt.AddMinutes(5)
+            )
+        );
+
+        Assert.Equal(ClaimStatus.UnderAssessment, claim.Status);
+        Assert.True(claim.IsPolicyEligible);
+        Assert.Equal(originalReason, claim.PolicyEligibilityReason);
+        Assert.Equal(validatedAt, claim.PolicyValidatedAt);
     }
 }
