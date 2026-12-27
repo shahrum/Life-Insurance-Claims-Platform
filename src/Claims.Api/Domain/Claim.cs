@@ -57,8 +57,28 @@ public class Claim
     //
     // Policy eligibility is a prerequisite for claim assessment,
     // not an approval of the claim itself.
-    public void ApplyPolicyEligibility(bool isEligible, string reason, DateTime validatedAt)
+
+    public bool ApplyPolicyEligibility(bool isEligible, string reason, DateTime validatedAt)
     {
+        // I use the persisted eligibility result to recognise
+        // repeated business operations, even when duplicate
+        // events have different EventIds.
+        //
+        // I preserve the original validation timestamp and
+        // prevent conflicting results from overwriting an
+        // existing eligibility decision.
+        if (IsPolicyEligible.HasValue)
+        {
+            if (IsPolicyEligible.Value == isEligible && PolicyEligibilityReason == reason)
+            {
+                return false;
+            }
+
+            throw new ClaimStateException(
+                "A conflicting policy eligibility result has already been recorded."
+            );
+        }
+
         if (Status != ClaimStatus.Submitted)
         {
             throw new ClaimStateException(
@@ -71,5 +91,7 @@ public class Claim
         PolicyValidatedAt = validatedAt;
 
         Status = isEligible ? ClaimStatus.UnderAssessment : ClaimStatus.Declined;
+
+        return true;
     }
 }
