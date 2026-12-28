@@ -1,3 +1,4 @@
+
 services:
   claims-db:
     image: postgres:17-alpine
@@ -32,6 +33,63 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # I use Docker Compose to orchestrate application
+  # containers and their database dependencies locally.
+
+  claims-api:
+    image: myclaims/claims-api:dev
+    build:
+      context: .
+      dockerfile: src/Claims.Api/Dockerfile
+    container_name: claims-api
+    ports:
+      - "127.0.0.1:5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ClaimsDb: "Host=claims-db;Port=5432;Database=claims;Username=claims_user;Password=${CLAIMS_DB_PASSWORD}"
+      ServiceBus__FullyQualifiedNamespace: sb-myclaims-dev.servicebus.windows.net
+
+      # I inject credentials at runtime rather than
+      # embedding them in the application or Docker image.
+      # DefaultAzureCredential uses EnvironmentCredential
+      # to authenticate the local development identity.
+
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:?Azure tenant ID is required}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:?Azure client ID is required}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:?Azure client secret is required}
+
+    depends_on:
+      claims-db:
+        condition: service_healthy
+
+  policy-api:
+    image: myclaims/policy-api:dev
+    build:
+      context: .
+      dockerfile: src/Policy.Api/Dockerfile
+    container_name: policy-api
+    ports:
+      - "127.0.0.1:5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PolicyDb: "Host=policy-db;Port=5432;Database=policies;Username=policy_user;Password=${POLICY_DB_PASSWORD}"
+      ServiceBus__FullyQualifiedNamespace: sb-myclaims-dev.servicebus.windows.net
+
+      # For local development, both services share
+      # a dedicated, restricted service principal.
+      # In Azure, I intend to use separate managed identities.
+
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:?Azure tenant ID is required}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:?Azure client ID is required}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:?Azure client secret is required}
+
+    depends_on:
+      policy-db:
+        condition: service_healthy
+
+# Named volumes preserve database data independently
+# of the application and database container lifecycle.
 
 volumes:
   claims-data:
