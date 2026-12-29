@@ -23,8 +23,16 @@ builder.Services.AddOpenApi();
 
 // I register ASP.NET Core health checks so the hosting
 // infrastructure can monitor application availability.
+//
+// I register database connectivity as a readiness check
+// rather than a liveness check.
+//
+// A database outage should affect traffic readiness
+// without triggering unnecessary application restarts.
 
-builder.Services.AddHealthChecks();
+builder
+    .Services.AddHealthChecks()
+    .AddDbContextCheck<ClaimsDbContext>(name: "claims-db", tags: new[] { "ready" });
 
 //One instance for the application lifetime, Shared thread-safe services
 
@@ -85,5 +93,14 @@ app.MapControllers();
 // cause unnecessary application restart loops.
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+
+// I use health check tags to select dependencies
+// that determine whether the service is ready
+// to receive incoming traffic.
+
+app.MapHealthChecks(
+    "/health/ready",
+    new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }
+);
 
 app.Run();

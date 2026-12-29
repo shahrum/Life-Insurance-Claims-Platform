@@ -22,7 +22,12 @@ builder.Services.AddOpenApi();
 // I register ASP.NET Core health checks so the hosting
 // infrastructure can monitor application availability.
 
-builder.Services.AddHealthChecks();
+// I register database connectivity as a readiness check
+// rather than a liveness check.
+
+builder
+    .Services.AddHealthChecks()
+    .AddDbContextCheck<PolicyDbContext>(name: "policy-db", tags: new[] { "ready" });
 
 builder.Services.AddDbContext<PolicyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("PolicyDb"))
@@ -70,5 +75,14 @@ app.MapControllers();
 // cause unnecessary application restart loops.
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+
+// I use health check tags to select dependencies
+// that determine whether the service is ready
+// to receive incoming traffic.
+
+app.MapHealthChecks(
+    "/health/ready",
+    new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }
+);
 
 app.Run();
