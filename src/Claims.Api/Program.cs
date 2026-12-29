@@ -10,6 +10,21 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// I use structured JSON console logging so container
+// monitoring platforms can parse and query log properties.
+//
+// Writing logs to stdout allows the hosting infrastructure
+// to collect them without application-managed log files.
+
+builder.Logging.ClearProviders();
+
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
+
 // Add services to the container.
 
 builder

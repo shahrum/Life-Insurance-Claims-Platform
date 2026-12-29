@@ -1,4 +1,3 @@
-
 using Azure.Messaging.ServiceBus;
 using MyClaims.Contracts.Events;
 
@@ -13,35 +12,37 @@ public sealed class ServiceBusEventPublisher(
         string topicName,
         T integrationEvent,
         CancellationToken cancellationToken = default
-    ) where T : class
+    )
+        where T : class
     {
         await using var sender = client.CreateSender(topicName);
 
-        var message = new ServiceBusMessage(
-            BinaryData.FromObjectAsJson(integrationEvent))
+        var message = new ServiceBusMessage(BinaryData.FromObjectAsJson(integrationEvent))
         {
             ContentType = "application/json",
-            Subject = typeof(T).Name
+            Subject = typeof(T).Name,
         };
 
         if (integrationEvent is ClaimSubmitted claimSubmitted)
         {
-            message.MessageId =
-                claimSubmitted.EventId.ToString();
+            message.MessageId = claimSubmitted.EventId.ToString();
 
-            message.CorrelationId =
-                claimSubmitted.ClaimId.ToString();
+            message.CorrelationId = claimSubmitted.ClaimId.ToString();
         }
 
-        await sender.SendMessageAsync(
-            message,
-            cancellationToken
-        );
+        await sender.SendMessageAsync(message, cancellationToken);
+
+        // I include message and correlation identifiers so
+        // published events can be traced across microservices
+        // without logging sensitive claim payloads.
 
         logger.LogInformation(
-            "Published event {EventType} to topic {TopicName}",
+            "Published event {EventType} to topic {TopicName}. "
+                + "MessageId: {MessageId}, CorrelationId: {CorrelationId}",
             typeof(T).Name,
-            topicName
+            topicName,
+            message.MessageId,
+            message.CorrelationId
         );
     }
 }
