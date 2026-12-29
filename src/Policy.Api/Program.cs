@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Azure.Identity;
 using Azure.Messaging.ServiceBus;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Policy.Api.Infrastructure;
 using Policy.Api.Infrastructure.Exceptions;
@@ -17,6 +18,11 @@ builder
     });
 
 builder.Services.AddOpenApi();
+
+// I register ASP.NET Core health checks so the hosting
+// infrastructure can monitor application availability.
+
+builder.Services.AddHealthChecks();
 
 builder.Services.AddDbContext<PolicyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("PolicyDb"))
@@ -58,5 +64,11 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// I keep liveness independent of external dependencies.
+// A temporary database or messaging outage should not
+// cause unnecessary application restart loops.
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 
 app.Run();

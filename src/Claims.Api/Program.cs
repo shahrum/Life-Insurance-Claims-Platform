@@ -5,6 +5,7 @@ using Claims.Api.Infrastructure;
 using Claims.Api.Infrastructure.Exceptions;
 using Claims.Api.Infrastructure.Messaging;
 using Claims.Api.Services;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,11 @@ builder
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// I register ASP.NET Core health checks so the hosting
+// infrastructure can monitor application availability.
+
+builder.Services.AddHealthChecks();
 
 //One instance for the application lifetime, Shared thread-safe services
 
@@ -73,5 +79,11 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// I keep liveness independent of external dependencies.
+// A temporary database or messaging outage should not
+// cause unnecessary application restart loops.
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 
 app.Run();
